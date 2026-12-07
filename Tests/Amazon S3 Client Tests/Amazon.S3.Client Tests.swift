@@ -89,4 +89,15 @@ struct `Amazon.S3.Client Tests` {
         #expect(ticket.address == "https://films.store.example/" && ticket.fields.first?.value == "films/k")
         #expect(ticket.fields.first { $0.name == "x-amz-date" }?.value == "20130524T000000Z")
     }
+
+    @Test
+    func `an object is written whole and read back whole, and nil when the bucket has none there`() async throws {
+        let wire = Wire([(200, nil, []), (200, nil, [7, 8]), (404, nil, []), (403, nil, [])])
+        try await wire.client.write([7, 8].map { Byte($0) }, to: "films/k/0")
+        #expect(try await wire.client.read("films/k/0")?.map(\.bitPattern) == [7, 8])
+        #expect(try await wire.client.read("films/k/1") == nil)
+        await #expect(throws: Amazon.S3.Client.Error.refused(status: 403, words: "")) { try await wire.client.write([], to: "k") }
+        #expect(wire.seen.withLock { $0.prefix(2).map(\.method) } == ["PUT", "GET"])
+        #expect(wire.seen.withLock { $0.first } == Seen(method: "PUT", address: "https://films.store.example/films/k/0", range: nil, signed: true))
+    }
 }

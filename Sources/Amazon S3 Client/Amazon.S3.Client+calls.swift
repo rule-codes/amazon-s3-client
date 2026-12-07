@@ -8,12 +8,12 @@ import IETF_RFC_9110
 
 extension Amazon.S3.Client {
     /// The answer to one signed message.
-    func answer(_ message: Amazon.S3.Message) async throws(Error) -> IETF.RFC.`9110`.Message.Response<[Byte]> {
+    func answer(_ message: Amazon.S3.Message, content: [Byte]? = nil) async throws(Error) -> IETF.RFC.`9110`.Message.Response<[Byte]> {
         let request = IETF.RFC.`9110`.Message.Request<[Byte]>(
             method: IETF.RFC.`9110`.Method(rawValue: message.method),
             target: .resource(IETF.RFC.`3986`.URI(unchecked: message.address)),
             headers: .init(message.headers.map { IETF.RFC.`9110`.Field(name: .init(unchecked: $0.name), value: .init(unchecked: $0.value)) }),
-            content: nil
+            content: content
         )
         do throws(HTTP.Client.Error) {
             return try await client.send(request)
@@ -47,6 +47,22 @@ extension Amazon.S3.Client {
         guard Int(response.status.code) == 206 else { throw Self.refusal(response) }
         guard let bytes = response.content, bytes.count == count else { throw .unreadable }
         return bytes
+    }
+
+    /// The whole object at `key`, or nil when the bucket has no object there.
+    public func read(_ key: String) async throws(Error) -> [Byte]? {
+        let response = try await answer(.read(key, in: bucket, at: moment, credential: credential))
+        let status = Int(response.status.code)
+        if status == 404 { return nil }
+        guard status == 200 else { throw Self.refusal(response) }
+        return response.content ?? []
+    }
+
+    /// Puts `bytes` under `key`, in place of what is there.
+    public func write(_ bytes: [Byte], to key: String) async throws(Error) {
+        let payload = Amazon.Signature.digest(bytes.map(\.bitPattern))
+        let response = try await answer(.write(to: key, payload: payload, in: bucket, at: moment, credential: credential), content: bytes)
+        guard (200..<300).contains(Int(response.status.code)) else { throw Self.refusal(response) }
     }
 
     /// Removes the object at `key`; an object that is not there is removed already.

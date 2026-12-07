@@ -1,6 +1,6 @@
 # amazon-s3-client
 
-Use this package when a program keeps objects in a bucket of Amazon S3, or of a store that speaks its protocol, and lets a browser put them there: it reads an object's size, reads a range of it, removes it, makes the bucket and signs the ticket for a browser's form post. It goes out on an `HTTP.Client` you give it and keeps nothing between calls.
+Use this package when a program keeps objects in a bucket of Amazon S3, or of a store that speaks its protocol, and lets a browser put them there: it writes an object, reads it whole or a range of it, reads its size, removes it, makes the bucket and signs the ticket for a browser's form post. It goes out on an `HTTP.Client` you give it and keeps nothing between calls.
 
 ## Laws
 
