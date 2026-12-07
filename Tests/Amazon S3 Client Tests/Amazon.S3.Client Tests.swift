@@ -41,6 +41,9 @@ struct `Amazon.S3.Client Tests` {
                 if let length = answer.length {
                     headers.append(IETF.RFC.`9110`.Field(name: .init(unchecked: "Content-Length"), value: .init(unchecked: length)))
                 }
+                if (request.target.reference ?? "").contains("partNumber="), answer.status == 200, answer.body.isEmpty {
+                    headers.append(IETF.RFC.`9110`.Field(name: .init(unchecked: "ETag"), value: .init(unchecked: "\"tag\"")))
+                }
                 return IETF.RFC.`9110`.Message.Response(status: .init(answer.status), headers: headers, content: answer.body.map { Byte($0) })
             }
             return Amazon.S3.Client(
@@ -99,5 +102,31 @@ struct `Amazon.S3.Client Tests` {
         await #expect(throws: Amazon.S3.Client.Error.refused(status: 403, words: "")) { try await wire.client.write([], to: "k") }
         #expect(wire.seen.withLock { $0.prefix(2).map(\.method) } == ["PUT", "GET"])
         #expect(wire.seen.withLock { $0.first } == Seen(method: "PUT", address: "https://films.store.example/films/k/0", range: nil, signed: true))
+    }
+
+    @Test
+    func `an upload in parts gives each part's tag, and a finish that answers 200 with an error is refused`() async throws {
+        let started = Array("<InitiateMultipartUploadResult><UploadId>2~abc</UploadId></InitiateMultipartUploadResult>".utf8)
+        let failed = Array("<Error><Code>InternalError</Code></Error>".utf8)
+        let wire = Wire([(200, nil, started), (200, nil, []), (200, nil, [1]), (200, nil, []), (200, nil, failed), (204, nil, []), (200, nil, [])])
+        let upload = try await wire.client.start("films/k")
+        #expect(upload == Amazon.S3.Upload(key: "films/k", id: "2~abc"))
+        #expect(try await wire.client.send([7].map { Byte($0) }, part: 1, of: upload) == "\"tag\"")
+        await #expect(throws: Amazon.S3.Client.Error.unreadable) { try await wire.client.send([7].map { Byte($0) }, part: 2, of: upload) }
+        try await wire.client.finish(upload, tags: ["\"tag\""])
+        await #expect(throws: Amazon.S3.Client.Error.refused(status: 200, words: "<Error><Code>InternalError</Code></Error>")) {
+            try await wire.client.finish(upload, tags: ["\"tag\""])
+        }
+        try await wire.client.abandon(upload)
+        await #expect(throws: Amazon.S3.Client.Error.unreadable) { try await wire.client.start("films/k") }
+        #expect(wire.seen.withLock { $0.map(\.method) } == ["POST", "PUT", "PUT", "POST", "POST", "DELETE", "POST"])
+        #expect(wire.seen.withLock { $0[1].address } == "https://films.store.example/films/k?partNumber=1&uploadId=2~abc")
+    }
+
+    @Test
+    func `a link is signed now for as long as it is given`() {
+        let address = Wire([]).client.link(to: "films/k", lasting: 900).address
+        #expect(address.hasPrefix("https://films.store.example/films/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=key%2F20130524"))
+        #expect(address.contains("&X-Amz-Date=20130524T000000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature="))
     }
 }
