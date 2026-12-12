@@ -15,41 +15,16 @@ let package = Package(
         .library(name: "Amazon S3 Client", targets: ["Amazon S3 Client"])
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/amazon", branch: "main"),
-        .package(url: "https://github.com/rule-codes/amazon-signature", branch: "main"),
-        .package(url: "https://github.com/rule-codes/amazon-s3", branch: "main"),
-        .package(url: "https://github.com/rule-codes/http-client", branch: "main"),
-        .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
-        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
-        .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
-        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/amazon-s3", branch: "main", traits: ["HTTPClient"])
     ],
     targets: [
         .target(
             name: "Amazon S3 Client",
             dependencies: [
-                .product(name: "Amazon", package: "amazon"),
-                .product(name: "Amazon Signature", package: "amazon-signature"),
                 .product(name: "Amazon S3", package: "amazon-s3"),
-                .product(name: "HTTP", package: "http-router"),
-                .product(name: "HTTP Client", package: "http-client"),
-                .product(name: "Byte", package: "byte"),
-                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
-                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "Amazon S3 HTTP Client", package: "amazon-s3"),
             ]
-        ),
-        .testTarget(
-            name: "Amazon S3 Client Tests",
-            dependencies: [
-                .target(name: "Amazon S3 Client"),
-                .product(name: "Amazon Signature", package: "amazon-signature"),
-                .product(name: "Amazon S3", package: "amazon-s3"),
-                .product(name: "HTTP", package: "http-router"),
-                .product(name: "HTTP Client", package: "http-client"),
-                .product(name: "Byte", package: "byte"),
-                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
-            ]
-        ),
+        )
     ],
     swiftLanguageModes: [.v6]
 )

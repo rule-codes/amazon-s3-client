@@ -1,11 +1,7 @@
 # amazon-s3-client
 
-Use this package when a program keeps objects in a bucket of Amazon S3, or of a store that speaks its protocol, and lets a browser put them there: it writes an object, reads it whole or a range of it, reads its size, removes it, makes the bucket and signs the ticket for a browser's form post. It goes out on an `HTTP.Client` you give it and keeps nothing between calls.
+The client of a bucket of Amazon S3 is now in [amazon-s3](https://github.com/rule-codes/amazon-s3), the package for Amazon S3. A vendor's API is one package named for the vendor. Use amazon-s3: `Amazon.S3.API` is the root of its interfaces, and the product `Amazon S3 HTTP Client` with the trait `HTTPClient` gives `Amazon.S3.client(bucket:credential:now:over:)`, which sets the bucket's origin and signs each request.
 
 ## Laws
 
-- Every request is signed at the moment the client's `now` gives.
-- `size(of:)` gives nil only when the bucket says the object is not there.
-- `read(_:from:count:)` gives exactly the bytes asked for, or throws.
-- `remove(_:)` of an object that is gone, and `create()` of a bucket this key owns, succeed.
-- `ticket(for:size:redirect:lasting:)` sends nothing: a browser posts the object itself, and the caller asks for its size afterwards.
+- The product `Amazon S3 Client` adds nothing. It exports the products `Amazon S3` and `Amazon S3 HTTP Client` of amazon-s3, with the trait `HTTPClient`.
